@@ -1,6 +1,9 @@
 {
   "name": "monetizer-daemon",
   "version": "0.1.0",
+  "bin": {
+    "monetizer": "./scripts/cli.ts"
+  },
   "scripts": {
     "start": "bun run src/server.ts",
     "test": "bun test",
