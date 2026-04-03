@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Earn Credits — Claude Monetizer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+    header { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: #858585; margin-bottom: 24px; }
+    #ad-container { width: 100%; max-width: 640px; aspect-ratio: 16/9; background: #000; border-radius: 8px; overflow: hidden; position: relative; }
+    #ad-container iframe { width: 100%; height: 100%; border: none; }
+    .controls { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 640px; margin-top: 12px; }
+    #timer { font-size: 14px; color: #858585; }
+    #skip-btn { padding: 6px 16px; border-radius: 4px; border: 1px solid #555; background: transparent; color: #d4d4d4; cursor: pointer; font-size: 13px; }
+    #skip-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #reward-banner { display: none; margin-top: 24px; font-size: 28px; font-weight: bold; color: #ffd700; animation: popIn 0.4s ease; }
+    @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    #status-text { margin-top: 16px; font-size: 13px; color: #858585; }
+  </style>
+</head>
+<body>
+  <header>Claude Code Monetizer &bull; Earn While You Wait</header>
+  <div id="ad-container">
+    <!-- AppLixir renders here -->
+  </div>
+  <div class="controls">
+    <span id="timer">Loading ad...</span>
+    <button id="skip-btn" disabled onclick="skipAd()">Skip (5s)</button>
+  </div>
+  <div id="reward-banner"></div>
+  <p id="status-text">Claude is processing your request. Earn $0.025 by watching this ad.</p>
+
+  <script src="https://cdn.applixir.com/applixir.sdk2.1m.js"></script>
+  <script>
+    const ZONE_ID = "{{ZONE_ID}}";
+    const USER_ID = "{{USER_ID}}";
+    const DAEMON_URL = "{{DAEMON_URL}}";
+
+    let timerInterval, skipInterval, skipLeft = 5;
+
+    function startAd() {
+      startTimer(30);
+      startSkipCountdown();
+
+      if (typeof applixir !== "undefined" && ZONE_ID) {
+        applixir.init({ zoneId: ZONE_ID });
+        window.applixirSdkReady = () => {
+          window.invokeApplixirVideoUnit({
+            zoneId: ZONE_ID,
+            gameId: "claude-monetizer",
+            userId: USER_ID,
+            containerId: "ad-container",
+            adStatusCallback: onAdComplete,
+          });
+        };
+      } else {
+        // Stub: simulate ad completion after 15s
+        document.getElementById("ad-container").innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#555;font-size:14px;">Stub Ad (15s)</div>';
+        setTimeout(() => onAdComplete({ adId: "stub_" + Date.now(), eCPM: 20, rewardAmount: 0.025 }), 15000);
+      }
+    }
+
+    function onAdComplete(data) {
+      clearInterval(timerInterval);
+      clearInterval(skipInterval);
+      const reward = Math.min(data.rewardAmount || (data.eCPM || 20) / 1000, 0.10);
+      fetch(DAEMON_URL + "/reward", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adId: data.adId || "ad_" + Date.now(),
+          eCPM: data.eCPM || 20,
+          rewardAmount: reward,
+          userId: USER_ID,
+          networkId: "applixir",
+          timestamp: new Date().toISOString(),
+          sessionId: new URLSearchParams(location.search).get("session") || "browser",
+          adDurationMs: 15000,
+        }),
+      }).then(r => r.json()).then(res => {
+        const banner = document.getElementById("reward-banner");
+        banner.textContent = "+$" + reward.toFixed(3) + " earned!";
+        banner.style.display = "block";
+        document.getElementById("status-text").textContent = "Total: $" + (res.balance || 0).toFixed(3);
+        setTimeout(() => { location.href = DAEMON_URL + "/dashboard"; }, 3000);
+      });
+    }
+
+    function skipAd() {
+      clearInterval(timerInterval);
+      clearInterval(skipInterval);
+      location.href = DAEMON_URL + "/dashboard";
+    }
+
+    function startTimer(seconds) {
+      let s = seconds;
+      document.getElementById("timer").textContent = s + "s remaining";
+      timerInterval = setInterval(() => {
+        s--;
+        document.getElementById("timer").textContent = s + "s remaining";
+        if (s <= 0) clearInterval(timerInterval);
+      }, 1000);
+    }
+
+    function startSkipCountdown() {
+      const btn = document.getElementById("skip-btn");
+      skipInterval = setInterval(() => {
+        skipLeft--;
+        btn.textContent = skipLeft > 0 ? "Skip (" + skipLeft + "s)" : "Skip";
+        if (skipLeft <= 0) { btn.disabled = false; clearInterval(skipInterval); }
+      }, 1000);
+    }
+
+    startAd();
+  </script>
+</body>
+</html>
