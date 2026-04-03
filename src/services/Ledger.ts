@@ -88,10 +88,10 @@ export class Ledger {
 
     // Increment daily cap
     const today = new Date().toISOString().slice(0, 10);
-    this.db.exec(`
-      INSERT INTO daily_caps (date, count) VALUES ('${today}', 1)
-      ON CONFLICT(date) DO UPDATE SET count = count + 1
-    `);
+    const capStmt = this.db.prepare(
+      `INSERT INTO daily_caps (date, count) VALUES (?, 1) ON CONFLICT(date) DO UPDATE SET count = count + 1`
+    );
+    capStmt.run(today);
 
     return row;
   }
@@ -99,29 +99,29 @@ export class Ledger {
   getBalance(): number {
     const row = this.db.query(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM rewards"
-    ).get() as { total: number };
-    return row.total;
+    ).get() as { total: number } | null;
+    return row?.total ?? 0;
   }
 
   getTodayCount(): number {
     const today = new Date().toISOString().slice(0, 10);
     const row = this.db.query(
-      `SELECT count FROM daily_caps WHERE date = '${today}'`
-    ).get() as { count: number } | null;
+      `SELECT count FROM daily_caps WHERE date = ?`
+    ).get(today) as { count: number } | null;
     return row?.count ?? 0;
   }
 
   getRecentRewards(limit: number): RewardRow[] {
-    return this.db.query(
-      `SELECT * FROM rewards ORDER BY id DESC LIMIT ${limit}`
-    ).all() as RewardRow[];
+    const safeLimit = Math.max(0, Math.min(limit, 1000));
+    const stmt = this.db.prepare(`SELECT * FROM rewards ORDER BY id DESC LIMIT ?`);
+    return stmt.all(safeLimit) as RewardRow[];
   }
 
   getLifetimeCount(): number {
     const row = this.db.query("SELECT COUNT(*) AS total FROM rewards").get() as {
       total: number;
-    };
-    return row.total;
+    } | null;
+    return row?.total ?? 0;
   }
 
   getConfigValue(key: string): string | null {
@@ -132,9 +132,10 @@ export class Ledger {
   }
 
   setConfigValue(key: string, value: string): void {
-    this.db.exec(
-      `INSERT INTO config (key, value) VALUES ('${key}', '${value}') ON CONFLICT(key) DO UPDATE SET value = '${value}'`
+    const stmt = this.db.prepare(
+      `INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?`
     );
+    stmt.run(key, value, value);
   }
 
   close(): void {
