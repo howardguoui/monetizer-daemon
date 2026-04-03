@@ -89,3 +89,92 @@ describe("POST /hook/tool-cancelled", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("POST /reward", () => {
+  it("returns 200 and credits balance on valid payload", async () => {
+    const port = (app.server.address() as any).port;
+    const res = await fetch(`http://localhost:${port}/reward`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        adId: "ad_test_1",
+        eCPM: 20,
+        rewardAmount: 0.025,
+        userId: "user-1",
+        networkId: "applixir",
+        timestamp: new Date().toISOString(),
+        sessionId: "s1",
+        adDurationMs: 15000,
+      }),
+    });
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.balance).toBeCloseTo(0.025, 4);
+  });
+
+  it("returns 409 on duplicate adId + hour", async () => {
+    const port = (app.server.address() as any).port;
+    const payload = {
+      adId: "ad_dup_1",
+      eCPM: 20,
+      rewardAmount: 0.025,
+      userId: "user-1",
+      networkId: "applixir",
+      timestamp: new Date().toISOString(),
+      sessionId: "s1",
+      adDurationMs: 15000,
+    };
+    await fetch(`http://localhost:${port}/reward`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const res2 = await fetch(`http://localhost:${port}/reward`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    expect(res2.status).toBe(409);
+  });
+
+  it("returns 400 for invalid payload (rewardAmount > 0.10)", async () => {
+    const port = (app.server.address() as any).port;
+    const res = await fetch(`http://localhost:${port}/reward`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        adId: "ad_bad_1",
+        eCPM: 9999,
+        rewardAmount: 999,
+        userId: "user-1",
+        networkId: "applixir",
+        timestamp: new Date().toISOString(),
+        sessionId: "s1",
+        adDurationMs: 15000,
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("GET /status", () => {
+  it("returns balance, todayAds, optedIn", async () => {
+    const port = (app.server.address() as any).port;
+    const res = await fetch(`http://localhost:${port}/status`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(typeof body.balance).toBe("number");
+    expect(typeof body.todayAds).toBe("number");
+    expect(typeof body.optedIn).toBe("boolean");
+  });
+});
+
+describe("GET /health", () => {
+  it("returns status ok", async () => {
+    const port = (app.server.address() as any).port;
+    const res = await fetch(`http://localhost:${port}/health`);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.status).toBe("ok");
+  });
+});
