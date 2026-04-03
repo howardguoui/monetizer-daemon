@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Claude Monetizer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 32px; max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 20px; font-weight: 600; margin-bottom: 24px; }
+    .card { background: #252526; border-radius: 8px; padding: 24px; margin-bottom: 16px; }
+    .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #858585; margin-bottom: 12px; }
+    .balance { font-size: 42px; font-weight: 700; color: #ffd700; }
+    .balance-sub { font-size: 13px; color: #858585; margin-top: 4px; }
+    .progress-bar { height: 8px; background: #3c3c3c; border-radius: 4px; overflow: hidden; margin: 12px 0 4px; }
+    .progress-fill { height: 100%; background: #4ec9b0; border-radius: 4px; transition: width 0.3s; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 14px; padding: 8px 0; border-bottom: 1px solid #333; }
+    .stat-row:last-child { border-bottom: none; }
+    .reward-item { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 8px 0; border-bottom: 1px solid #2d2d2d; }
+    .reward-item:last-child { border-bottom: none; }
+    .reward-amount { color: #6a9955; font-weight: 600; }
+    .reward-time { color: #858585; font-size: 11px; }
+    .btn { display: inline-block; padding: 8px 20px; background: #4ec9b0; color: #1e1e1e; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: none; margin-top: 12px; }
+    .btn:hover { background: #3db8a0; }
+    .btn-ghost { background: transparent; border: 1px solid #555; color: #d4d4d4; margin-left: 8px; }
+    nav { display: flex; gap: 16px; margin-bottom: 24px; font-size: 13px; }
+    nav a { color: #858585; text-decoration: none; }
+    nav a:hover { color: #d4d4d4; }
+  </style>
+</head>
+<body>
+  <h1>Claude Code Monetizer</h1>
+  <nav>
+    <a href="{{DAEMON_URL}}/dashboard">Dashboard</a>
+    <a href="{{DAEMON_URL}}/setup">Settings</a>
+  </nav>
+
+  <div class="card">
+    <h2>Total Earned</h2>
+    <div class="balance">${{BALANCE}}</div>
+    <div class="balance-sub">Lifetime earnings</div>
+    <a class="btn" href="{{DAEMON_URL}}/ad">Watch Ad Now</a>
+    <a class="btn btn-ghost" href="{{DAEMON_URL}}/setup">Settings</a>
+  </div>
+
+  <div class="card">
+    <h2>Today</h2>
+    <div class="stat-row"><span>Ads watched</span><span id="today-count">{{TODAY_ADS}} / {{TODAY_LIMIT}}</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width: 0%"></div></div>
+    <div class="stat-row"><span>Lifetime ads</span><span>{{LIFETIME_ADS}}</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Recent Rewards</h2>
+    <div id="rewards-list"></div>
+  </div>
+
+  <script>
+    // Render progress bar
+    const pct = ({{TODAY_ADS}} / {{TODAY_LIMIT}}) * 100;
+    document.getElementById("progress").style.width = pct + "%";
+
+    // Render reward history
+    const rewards = {{RECENT_REWARDS_JSON}};
+    const list = document.getElementById("rewards-list");
+    if (rewards.length === 0) {
+      list.innerHTML = '<div style="color:#858585;font-size:13px;padding:8px 0;">No rewards yet. Watch an ad to get started.</div>';
+    } else {
+      list.innerHTML = rewards.map(r => `
+        <div class="reward-item">
+          <div>
+            <div>+$${parseFloat(r.amount).toFixed(3)}</div>
+            <div class="reward-time">${new Date(r.timestamp).toLocaleString()}</div>
+          </div>
+          <span class="reward-amount">✓</span>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>
