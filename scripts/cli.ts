@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { installHooks } from "./install-hooks";
@@ -8,6 +8,12 @@ const CONFIG_DIR = join(
   process.platform === "win32" ? (process.env.APPDATA ?? homedir()) : homedir(),
   process.platform === "win32" ? "monetizer" : ".monetizer"
 );
+
+// Ensure config directory exists
+if (!existsSync(CONFIG_DIR)) {
+  mkdirSync(CONFIG_DIR, { recursive: true });
+}
+
 const PID_FILE = join(CONFIG_DIR, "daemon.pid");
 const LOG_FILE = join(CONFIG_DIR, "daemon.log");
 
@@ -24,11 +30,16 @@ async function start() {
   }
 
   console.log("Starting monetizer daemon...");
-  const proc = Bun.spawn(["bun", "run", join(import.meta.dir, "../src/server.ts")], {
-    stdout: Bun.file(LOG_FILE),
-    stderr: Bun.file(LOG_FILE),
-    detached: true,
-  });
+  const serverPath = join(import.meta.dir, "../src/server.ts");
+  const proc = Bun.spawn(
+    process.platform === "win32"
+      ? ["cmd", "/c", `bun run ${serverPath} >> ${LOG_FILE} 2>&1`]
+      : ["bash", "-c", `bun run ${serverPath} >> ${LOG_FILE} 2>&1`],
+    {
+      detached: true,
+      stdio: ["ignore", "ignore", "ignore"],
+    }
+  );
   writeFileSync(PID_FILE, String(proc.pid));
   console.log(`Daemon started (PID ${proc.pid}). Dashboard: http://localhost:7337/dashboard`);
 }
